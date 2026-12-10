@@ -1,0 +1,19 @@
+{
+  "name": "Kasirin — WebKasir UMKM",
+  "short_name": "Kasirin POS",
+  "description": "Aplikasi kasir POS offline-resilient dan manajemen stok pintar untuk toko kelontong UMKM.",
+  "start_url": "/pos",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
