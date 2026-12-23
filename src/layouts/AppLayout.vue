@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -59,6 +59,7 @@ const todayLabel = computed(() =>
   ),
 )
 
+const isSuperAdmin = computed(() => auth.roleCode === 'superadmin')
 const isOwnerOrSuperAdmin = computed(
   () => auth.roleCode === 'owner' || auth.roleCode === 'superadmin',
 )
@@ -132,6 +133,21 @@ interface NavItem {
 }
 
 const navGroups = computed(() => {
+  if (isSuperAdmin.value) {
+    return [
+      {
+        label: 'Platform Admin',
+        items: [
+          {
+            name: 'Panel SuperAdmin',
+            to: '/admin',
+            icon: ShieldCheck,
+            visible: true,
+          },
+        ],
+      },
+    ]
+  }
   const groups: Array<{ label: string; items: NavItem[] }> = [
     {
       label: 'Operasional',
@@ -326,7 +342,7 @@ async function handleLogout() {
 
       <div class="border-t border-border p-3 space-y-2.5">
         <Button
-          v-if="offline.canInstallPwa"
+          v-if="!isSuperAdmin && offline.canInstallPwa"
           variant="secondary"
           size="sm"
           class="w-full justify-start text-primary"
@@ -337,6 +353,7 @@ async function handleLogout() {
         </Button>
 
         <component
+          v-if="!isSuperAdmin"
           :is="auth.hasPermission('billing.manage') ? 'router-link' : 'div'"
           :to="auth.hasPermission('billing.manage') ? '/subscription' : undefined"
           class="block rounded-lg border border-border bg-background px-3 py-2.5 transition-colors hover:border-slate-300"
@@ -399,6 +416,12 @@ async function handleLogout() {
             {{ todayLabel }}
           </span>
 
+          <!-- SuperAdmin Badge -->
+          <span v-if="isSuperAdmin" class="hidden items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 sm:inline-flex">
+            <ShieldCheck class="h-3.5 w-3.5 shrink-0" />
+            <span>SuperAdmin Platform</span>
+          </span>
+
           <!-- Plan & Remaining Time Pill -->
           <span
             :class="[
@@ -426,7 +449,7 @@ async function handleLogout() {
 
           <!-- Offline Queue Button -->
           <Button
-            v-if="offline.pendingCount > 0 || !offline.isOnline"
+            v-if="!isSuperAdmin && (offline.pendingCount > 0 || !offline.isOnline)"
             size="sm"
             variant="outline"
             class="border-amber-300 text-amber-800 hover:bg-amber-50"
@@ -436,7 +459,7 @@ async function handleLogout() {
             <span>Antrean ({{ offline.pendingCount }})</span>
           </Button>
 
-          <router-link v-if="!auth.isSubscriptionExpired && auth.hasPermission('pos.create') && route.path !== '/pos'" to="/pos">
+          <router-link v-if="!isSuperAdmin && !auth.isSubscriptionExpired && auth.hasPermission('pos.create') && route.path !== '/pos'" to="/pos">
             <Button size="sm">
               <ShoppingCart class="h-3.5 w-3.5" />
               Buka Kasir

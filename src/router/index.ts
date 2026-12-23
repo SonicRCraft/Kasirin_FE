@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+﻿import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -131,6 +131,9 @@ router.beforeEach(async (to) => {
     if (auth.hasActiveSubscription) {
       return auth.roleCode === 'superadmin' ? '/admin' : '/dashboard'
     }
+  }
+  if (auth.isAuthenticated && auth.roleCode === 'superadmin' && to.path !== '/admin') {
+    return '/admin'
   }
   if (to.meta.superadminOnly && auth.roleCode !== 'superadmin') {
     return '/dashboard'
