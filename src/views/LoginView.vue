@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Eye, EyeOff } from 'lucide-vue-next'
 import BrandLogo from '@/components/BrandLogo.vue'
 import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
@@ -15,6 +16,7 @@ const route = useRoute()
 
 const identifier = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const loading = ref(false)
 const errorMsg = ref('')
 const showPlanCta = ref(false)
@@ -137,13 +139,25 @@ async function onSubmit() {
 
           <div class="space-y-1.5">
             <Label for="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              v-model="password"
-              placeholder="Masukkan password"
-              required
-            />
+            <div class="relative">
+              <Input
+                id="password"
+                :type="showPassword ? 'text' : 'password'"
+                v-model="password"
+                class="pr-10"
+                placeholder="Masukkan password"
+                required
+              />
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground cursor-pointer"
+                :aria-label="showPassword ? 'Sembunyikan password' : 'Lihat password'"
+                @click="showPassword = !showPassword"
+              >
+                <EyeOff v-if="showPassword" class="h-4 w-4" />
+                <Eye v-else class="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <Button type="submit" size="lg" class="w-full" :disabled="loading">
@@ -155,8 +169,8 @@ async function onSubmit() {
           Belum punya akun toko atau belum memilih paket?
           <a
             :href="`${LANDING_PAGE_URL}/#harga`"
-              target="_blank"
-              rel="noopener noreferrer"
+            target="_blank"
+            rel="noopener noreferrer"
             class="font-semibold text-primary hover:underline"
           >
             Pilih Paket &amp; Daftar di Halaman KiosHub
