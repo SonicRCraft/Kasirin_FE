@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Check, CreditCard, Globe, Lock, Minus, Plus, Upload, UserPlus } from 'lucide-vue-next'
 import Alert from '@/components/ui/Alert.vue'
@@ -69,7 +69,7 @@ async function checkSubdomain() {
     )
     if (clean === auth.me?.tenant.slug) {
       subdomainAvailable.value = true
-      subdomainCheckMsg.value = `Subdomain ${clean}.kioshub.id adalah subdomain toko Anda saat ini.`
+      subdomainCheckMsg.value = `Subdomain ${clean}.kioshub.my.id adalah subdomain toko Anda saat ini.`
     } else {
       subdomainAvailable.value = res.data.available
       subdomainCheckMsg.value = res.data.message
@@ -261,7 +261,7 @@ async function uploadProof(invoiceId: string, event: Event) {
                   class="h-9 flex-1 bg-transparent px-2.5 font-mono text-xs focus:outline-none"
                 />
                 <span class="border-l border-border bg-muted px-2.5 py-2 font-mono text-[11px] text-muted-foreground">
-                  .kioshub.id
+                  .kioshub.my.id
                 </span>
               </div>
               <Button type="button" size="sm" variant="outline" :disabled="checkingSubdomain" @click="checkSubdomain">

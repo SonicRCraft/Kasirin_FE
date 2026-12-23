@@ -1,4 +1,4 @@
-name: CI/CD WebKasir to vm-k3s
+﻿name: CI/CD WebKasir to vm-k3s
 
 on:
   push:
@@ -53,7 +53,7 @@ jobs:
           push: true
           build-args: |
             VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL || '__SAME_ORIGIN__' }}
-            VITE_LANDING_PAGE_URL=${{ vars.VITE_LANDING_PAGE_URL || 'https://kioshub.example.com' }}
+            VITE_LANDING_PAGE_URL=${{ vars.VITE_LANDING_PAGE_URL || 'https://kioshub.my.id' }}
           tags: |
             ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
             ${{ env.IMAGE_NAME }}:latest

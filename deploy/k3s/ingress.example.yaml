@@ -1,4 +1,4 @@
-apiVersion: networking.k8s.io/v1
+﻿apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: kioshub-web-kasir
@@ -8,7 +8,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: app.kioshub.example.com
+    - host: app.kioshub.my.id
       http:
         paths:
           - path: /
@@ -18,7 +18,7 @@ spec:
                 name: kioshub-web-kasir
                 port:
                   number: 80
-    - host: "*.kioshub.example.com"
+    - host: "*.kioshub.my.id"
       http:
         paths:
           - path: /

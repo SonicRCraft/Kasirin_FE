@@ -1,4 +1,4 @@
-# Stage 1: Build Vue 3 + Vite SPA
+﻿# Stage 1: Build Vue 3 + Vite SPA
 FROM node:22-alpine AS builder
 
 WORKDIR /app
@@ -9,7 +9,7 @@ RUN npm ci
 COPY . .
 
 ARG VITE_API_BASE_URL=__SAME_ORIGIN__
-ARG VITE_LANDING_PAGE_URL=https://kioshub.example.com
+ARG VITE_LANDING_PAGE_URL=https://kioshub.my.id
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_LANDING_PAGE_URL=$VITE_LANDING_PAGE_URL
 

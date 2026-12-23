@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { Check, ExternalLink, RefreshCw, ShieldCheck, Store, Users, Wallet, X } from 'lucide-vue-next'
 import Alert from '@/components/ui/Alert.vue'
@@ -281,7 +281,7 @@ async function toggleTenantActive(t: AdminTenant) {
           <tr v-for="inv in invoices" :key="inv.id">
             <td class="py-3">
               <p class="font-semibold text-foreground">{{ inv.tenant_name }}</p>
-              <p class="font-mono text-[11px] text-blue-600">{{ inv.tenant_slug }}.kioshub.id</p>
+              <p class="font-mono text-[11px] text-blue-600">{{ inv.tenant_slug }}.kioshub.my.id</p>
             </td>
             <td class="py-3">
               <p class="font-mono text-xs font-semibold">{{ inv.invoice_number }}</p>
@@ -363,7 +363,7 @@ async function toggleTenantActive(t: AdminTenant) {
           <tr v-for="t in tenants" :key="t.id">
             <td class="py-3">
               <p class="font-semibold text-foreground">{{ t.tenant_name }}</p>
-              <p class="font-mono text-[11px] text-blue-600">{{ t.slug }}.kioshub.id</p>
+              <p class="font-mono text-[11px] text-blue-600">{{ t.slug }}.kioshub.my.id</p>
             </td>
             <td class="py-3">
               <p class="text-xs font-medium">{{ t.owner_name }}</p>
