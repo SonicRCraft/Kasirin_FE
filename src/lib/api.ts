@@ -1,6 +1,8 @@
 import axios from 'axios'
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+const rawApiBase = import.meta.env.VITE_API_BASE_URL
+export const API_BASE_URL =
+  rawApiBase === '__SAME_ORIGIN__' ? '' : rawApiBase || 'http://127.0.0.1:8000'
 export const LANDING_PAGE_URL = import.meta.env.VITE_LANDING_PAGE_URL || 'http://localhost:3000'
 
 export function resolveBackendUrl(path: string | null | undefined): string {
