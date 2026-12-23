@@ -237,7 +237,8 @@ async function uploadProof(invoiceId: string, event: Event) {
               user
             </p>
             <p class="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              Dasar Paket ({{ current.quota.base_max_users }}) + Add-On Aktif ({{ current.quota.addon_users }})
+              <template v-if="isTrial">Batas Free Trial ({{ current.quota.base_max_users }} user)</template>
+              <template v-else>Dasar Paket ({{ current.quota.base_max_users }}) + Add-On Aktif ({{ current.quota.addon_users }})</template>
             </p>
           </div>
 
@@ -346,9 +347,9 @@ async function uploadProof(invoiceId: string, event: Event) {
           </div>
 
           <Alert v-if="isTrial" variant="warning">
-            Akun <strong>Free Trial</strong> tidak dapat membeli Add-On atau menambah user. Silakan
+            Akun <strong>Free Trial</strong> dibatasi maksimal 3 user aktif dan tidak dapat membeli Add-On User. Silakan
             beli <strong>Paket Reguler</strong> atau <strong>Paket Premium</strong> di sebelah kiri
-            (Anda juga dapat langsung menambahkan extra user dalam 1 pembayaran).
+            untuk mendapatkan kuota user lebih besar (Anda juga dapat langsung menambahkan extra user dalam 1 pembayaran).
           </Alert>
           <Alert v-else-if="auth.isSubscriptionExpired" variant="destructive">
             Masa aktif paket habis. Perpanjang paket terlebih dahulu sebelum menambah slot user.

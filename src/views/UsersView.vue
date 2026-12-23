@@ -75,10 +75,6 @@ async function loadUsers() {
 onMounted(loadUsers)
 
 function openAddUser() {
-  if (isTrial.value) {
-    router.push('/subscription')
-    return
-  }
   if (quota.value && quota.value.active_users >= quota.value.effective_max_users) {
     limitModalOpen.value = true
     return
@@ -150,8 +146,8 @@ async function removeUser(u: UserListItem) {
 <template>
   <div class="space-y-4">
     <Alert v-if="isTrial" variant="warning">
-      Mode <strong>Free Trial</strong> hanya mendukung 1 akun Pemilik Toko dan tidak dapat
-      menambah user/kasir baru.
+      Mode <strong>Free Trial</strong> dibatasi maksimal
+      <strong>{{ quota?.effective_max_users ?? 3 }} user aktif</strong> (termasuk Pemilik Toko).
       <router-link to="/subscription" class="font-semibold underline ml-1">
         Beli Paket Reguler atau Premium &rarr;
       </router-link>
@@ -161,17 +157,18 @@ async function removeUser(u: UserListItem) {
         <div class="space-y-1">
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold">Kuota Slot User Aktif</h2>
-            <Badge variant="success">{{ quota.plan_name }}</Badge>
+            <Badge variant="success">{{ isTrial ? 'Free Trial' : quota.plan_name }}</Badge>
           </div>
           <p class="text-sm text-muted-foreground tabular-nums">
             Terpakai <strong class="text-foreground">{{ quota.active_users }}</strong> dari
             <strong class="text-foreground">{{ quota.effective_max_users }}</strong> slot
-            (Paket Dasar: {{ quota.base_max_users }} + Add-On: {{ quota.addon_users }})
+            <template v-if="isTrial">(Batas Free Trial: {{ quota.base_max_users }} user)</template>
+            <template v-else>(Paket Dasar: {{ quota.base_max_users }} + Add-On: {{ quota.addon_users }})</template>
           </p>
         </div>
         <div class="flex items-center gap-2">
           <Button variant="outline" @click="router.push('/subscription')">Tambah Add-On User</Button>
-          <Button :disabled="isTrial" :title="isTrial ? 'Tidak tersedia pada Free Trial' : ''" @click="openAddUser">
+          <Button @click="openAddUser">
             <Plus class="h-4 w-4" />
             Tambah Kasir / Staff
           </Button>
@@ -301,13 +298,17 @@ async function removeUser(u: UserListItem) {
       description="Jumlah user aktif sudah mencapai batas maksimal paket Anda."
     >
       <div class="space-y-4">
-        <Alert variant="warning">
+        <Alert v-if="isTrial" variant="warning">
+          Saat ini Anda menggunakan {{ quota?.active_users }} dari {{ quota?.effective_max_users }} slot user aktif pada mode Free Trial.
+          Untuk menambah lebih banyak user, silakan beli <strong>Paket Reguler</strong> atau <strong>Paket Premium</strong>.
+        </Alert>
+        <Alert v-else variant="warning">
           Saat ini Anda menggunakan {{ quota?.active_users }} dari {{ quota?.effective_max_users }} slot user aktif.
           Untuk menambah kasir baru, silakan beli <strong>Add-On User (+1 atau +5 user)</strong> atau upgrade ke Paket Premium.
         </Alert>
         <div class="flex justify-end gap-2">
           <Button variant="outline" @click="limitModalOpen = false">Tutup</Button>
-          <Button @click="router.push('/subscription')">Beli Add-On User</Button>
+          <Button @click="router.push('/subscription')">{{ isTrial ? 'Lihat Paket Langganan' : 'Beli Add-On User' }}</Button>
         </div>
       </div>
     </Dialog>

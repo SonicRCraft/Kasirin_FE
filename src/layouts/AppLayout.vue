@@ -133,21 +133,6 @@ interface NavItem {
 }
 
 const navGroups = computed(() => {
-  if (isSuperAdmin.value) {
-    return [
-      {
-        label: 'Platform Admin',
-        items: [
-          {
-            name: 'Panel SuperAdmin',
-            to: '/admin',
-            icon: ShieldCheck,
-            visible: true,
-          },
-        ],
-      },
-    ]
-  }
   const groups: Array<{ label: string; items: NavItem[] }> = [
     {
       label: 'Operasional',
@@ -342,7 +327,7 @@ async function handleLogout() {
 
       <div class="border-t border-border p-3 space-y-2.5">
         <Button
-          v-if="!isSuperAdmin && offline.canInstallPwa"
+          v-if="offline.canInstallPwa"
           variant="secondary"
           size="sm"
           class="w-full justify-start text-primary"
@@ -424,6 +409,7 @@ async function handleLogout() {
 
           <!-- Plan & Remaining Time Pill -->
           <span
+            v-if="!isSuperAdmin"
             :class="[
               'hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold sm:inline-flex',
               subscriptionBadge.pillClass,
@@ -449,7 +435,7 @@ async function handleLogout() {
 
           <!-- Offline Queue Button -->
           <Button
-            v-if="!isSuperAdmin && (offline.pendingCount > 0 || !offline.isOnline)"
+            v-if="offline.pendingCount > 0 || !offline.isOnline"
             size="sm"
             variant="outline"
             class="border-amber-300 text-amber-800 hover:bg-amber-50"
@@ -459,7 +445,7 @@ async function handleLogout() {
             <span>Antrean ({{ offline.pendingCount }})</span>
           </Button>
 
-          <router-link v-if="!isSuperAdmin && !auth.isSubscriptionExpired && auth.hasPermission('pos.create') && route.path !== '/pos'" to="/pos">
+          <router-link v-if="!auth.isSubscriptionExpired && auth.hasPermission('pos.create') && route.path !== '/pos'" to="/pos">
             <Button size="sm">
               <ShoppingCart class="h-3.5 w-3.5" />
               Buka Kasir

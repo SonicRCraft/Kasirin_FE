@@ -15,6 +15,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => Boolean(accessToken.value && me.value))
   const hasActiveSubscription = computed(() => {
     if (!me.value) return false
+    if (me.value.user.role_code === 'superadmin') return true
     const statusOk =
       me.value.subscription_status === 'trialing' || me.value.subscription_status === 'active'
     const endsAt = new Date(me.value.subscription_ends_at).getTime()
@@ -34,10 +35,11 @@ export const useAuthStore = defineStore('auth', () => {
   const isExpiringWithin5Days = computed(() =>
     Boolean(hasActiveSubscription.value && daysUntilExpiry.value > 0 && daysUntilExpiry.value <= 5),
   )
-  const isPremium = computed(() => me.value?.plan.code === 'premium')
+  const isPremium = computed(() => me.value?.plan.code === 'premium' || me.value?.user.role_code === 'superadmin')
   const roleCode = computed(() => me.value?.user.role_code || '')
 
   function hasPermission(code: string): boolean {
+    if (me.value?.user.role_code === 'superadmin') return true
     return me.value?.permissions.includes(code) ?? false
   }
 

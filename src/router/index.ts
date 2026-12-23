@@ -1,4 +1,5 @@
 ﻿import { createRouter, createWebHistory } from 'vue-router'
+import { isSuperAdminHost } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -116,6 +117,10 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
+  if (isSuperAdminHost() && auth.isAuthenticated && auth.roleCode !== 'superadmin') {
+    auth.clearSession()
+    return { path: '/login', query: { reason: 'superadmin_only' } }
+  }
   if (to.meta.requiresAuth && auth.isAuthenticated && !auth.hasActiveSubscription) {
     if (auth.roleCode === 'owner' && auth.me?.subscription_status !== 'pending_payment') {
       if (to.path === '/subscription') return true
@@ -132,16 +137,13 @@ router.beforeEach(async (to) => {
       return auth.roleCode === 'superadmin' ? '/admin' : '/dashboard'
     }
   }
-  if (auth.isAuthenticated && auth.roleCode === 'superadmin' && to.path !== '/admin') {
-    return '/admin'
-  }
   if (to.meta.superadminOnly && auth.roleCode !== 'superadmin') {
     return '/dashboard'
   }
   if (to.meta.ownerOnly && auth.roleCode !== 'owner' && auth.roleCode !== 'superadmin') {
     return '/dashboard'
   }
-  if (to.meta.permission && !auth.hasPermission(String(to.meta.permission))) {
+  if (to.meta.permission && auth.roleCode !== 'superadmin' && !auth.hasPermission(String(to.meta.permission))) {
     return auth.hasPermission('pos.create') ? '/pos' : '/dashboard'
   }
   return true

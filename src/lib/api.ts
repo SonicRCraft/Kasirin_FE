@@ -5,6 +5,22 @@ export const API_BASE_URL =
   rawApiBase === '__SAME_ORIGIN__' ? '' : rawApiBase || 'http://127.0.0.1:8000'
 export const LANDING_PAGE_URL = import.meta.env.VITE_LANDING_PAGE_URL || 'http://localhost:3000'
 
+export function isSuperAdminHost(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.location.hostname.toLowerCase() === 'app.kioshub.my.id'
+}
+
+export function getSubdomainTenantSlug(): string | undefined {
+  if (typeof window === 'undefined') return undefined
+  const host = window.location.hostname.toLowerCase()
+  if (!host.endsWith('.kioshub.my.id')) return undefined
+  const sub = host.slice(0, -'.kioshub.my.id'.length)
+  if (!sub || sub.includes('.') || sub === 'app' || sub === 'www' || sub === 'api') {
+    return undefined
+  }
+  return sub
+}
+
 export function resolveBackendUrl(path: string | null | undefined): string {
   if (!path) return ''
   if (path.startsWith('http://') || path.startsWith('https://')) return path

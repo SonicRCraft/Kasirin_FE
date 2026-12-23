@@ -7,7 +7,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import Label from '@/components/ui/Label.vue'
-import { extractApiError, LANDING_PAGE_URL } from '@/lib/api'
+import { extractApiError, getSubdomainTenantSlug, isSuperAdminHost, LANDING_PAGE_URL } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -22,7 +22,10 @@ const errorMsg = ref('')
 const showPlanCta = ref(false)
 
 onMounted(() => {
-  if (route.query.reason === 'subscription_inactive') {
+  if (route.query.reason === 'superadmin_only') {
+    errorMsg.value =
+      'Domain app.kioshub.my.id hanya dapat diakses oleh SuperAdmin. Silakan masuk melalui alamat subdomain toko Anda (namatoko.kioshub.my.id).'
+  } else if (route.query.reason === 'subscription_inactive') {
     errorMsg.value =
       'Toko Anda belum memiliki paket uji coba atau langganan aktif. Silakan pilih paket & selesaikan pembayaran di halaman utama KiosHub terlebih dahulu.'
     showPlanCta.value = true
@@ -34,7 +37,13 @@ async function onSubmit() {
   showPlanCta.value = false
   loading.value = true
   try {
-    await auth.login(identifier.value, password.value)
+    await auth.login(identifier.value, password.value, getSubdomainTenantSlug())
+    if (isSuperAdminHost() && auth.roleCode !== 'superadmin') {
+      auth.clearSession()
+      errorMsg.value =
+        'Domain app.kioshub.my.id hanya dapat diakses oleh SuperAdmin. Silakan masuk melalui alamat subdomain toko Anda (namatoko.kioshub.my.id).'
+      return
+    }
     const defaultTarget = auth.roleCode === 'superadmin' ? '/admin' : '/dashboard'
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : defaultTarget
     router.push(redirect)
