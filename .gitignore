@@ -4,6 +4,11 @@
 !.env.example
 *.pem
 *.key
+*.kubeconfig
+kubeconfig*
+k3s.yaml
+*secret*.yaml
+!*secret.example.yaml
 
 # Node / Vite / TypeScript
 node_modules/

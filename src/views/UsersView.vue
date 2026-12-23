@@ -49,6 +49,8 @@ const roleOptions = computed(() => {
   return base
 })
 
+const isTrial = computed(() => auth.me?.subscription_status === 'trialing')
+
 const usagePercent = computed(() => {
   if (!quota.value || quota.value.effective_max_users === 0) return 0
   return Math.min(100, Math.round((quota.value.active_users / quota.value.effective_max_users) * 100))
@@ -72,6 +74,10 @@ async function loadUsers() {
 onMounted(loadUsers)
 
 function openAddUser() {
+  if (isTrial.value) {
+    router.push('/subscription')
+    return
+  }
   if (quota.value && quota.value.active_users >= quota.value.effective_max_users) {
     limitModalOpen.value = true
     return
@@ -142,6 +148,13 @@ async function removeUser(u: UserListItem) {
 
 <template>
   <div class="space-y-4">
+    <Alert v-if="isTrial" variant="warning">
+      Mode <strong>Free Trial</strong> hanya mendukung 1 akun Pemilik Toko dan tidak dapat
+      menambah user/kasir baru.
+      <router-link to="/subscription" class="font-semibold underline ml-1">
+        Beli Paket Reguler atau Premium &rarr;
+      </router-link>
+    </Alert>
     <Card v-if="quota" class="p-5">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="space-y-1">
@@ -157,7 +170,7 @@ async function removeUser(u: UserListItem) {
         </div>
         <div class="flex items-center gap-2">
           <Button variant="outline" @click="router.push('/subscription')">Tambah Add-On User</Button>
-          <Button @click="openAddUser">
+          <Button :disabled="isTrial" :title="isTrial ? 'Tidak tersedia pada Free Trial' : ''" @click="openAddUser">
             <Plus class="h-4 w-4" />
             Tambah Kasir / Staff
           </Button>

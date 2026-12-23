@@ -63,7 +63,7 @@ function handleShareWhatsApp() {
   if (!props.transaction) return
   const text =
     receiptInfo.value?.whatsapp_share_text ||
-    `Struk Belanja *${auth.me?.tenant.tenant_name || 'Kasirin'}*\nNo: ${props.transaction.invoice_number}`
+    `Struk Belanja *${auth.me?.tenant.tenant_name || 'KiosHub'}*\nNo: ${props.transaction.invoice_number}`
   const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`
   window.open(waUrl, '_blank', 'noopener')
 }

@@ -100,7 +100,7 @@ const logoSrc = computed(() => (props.showLogo ? resolveBackendUrl(props.tenant.
 
     <div class="text-center text-[11px] text-slate-600">
       <p class="italic">{{ props.tenant.receipt_footer || 'Terima kasih sudah berbelanja!' }}</p>
-      <p class="mt-1 text-[10px] text-slate-400">Powered by Kasirin</p>
+      <p class="mt-1 text-[10px] text-slate-400">Powered by KiosHub</p>
     </div>
   </div>
 </template>

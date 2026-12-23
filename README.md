@@ -1,6 +1,6 @@
-# Kasirin WebKasir Frontend (`Kasirin_FE`)
+# KiosHub WebKasir Frontend (`Kasirin_FE`)
 
-Aplikasi web kasir (POS) & manajemen inventaris UMKM untuk platform **Kasirin**, dibangun dengan **Vue 3**, **TypeScript**, **Vite**, **Pinia**, **Tailwind CSS v4**, **Reka UI**, serta dukungan **PWA (Offline-Resilient POS)**.
+Aplikasi web kasir (POS) & manajemen inventaris UMKM untuk platform **KiosHub**, dibangun dengan **Vue 3**, **TypeScript**, **Vite**, **Pinia**, **Tailwind CSS v4**, **Reka UI**, serta dukungan **PWA (Offline-Resilient POS)**.
 
 Repository: `https://github.com/SonicRCraft/Kasirin_FE.git`
 

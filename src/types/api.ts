@@ -89,6 +89,7 @@ export interface TransactionRecord {
   invoice_number: string
   cashier_id: string
   cashier_name: string
+  shift_id?: string | null
   subtotal: number
   discount_amount: number
   tax_amount: number
@@ -318,4 +319,67 @@ export interface AuditLogItem {
   metadata_json: Record<string, unknown>
   ip_address: string | null
   created_at: string
+}
+
+// Priority 1: Cashier Shifts (Blind Close) & Kasbon (Piutang Pelanggan)
+
+export interface CashierShiftItem {
+  id: string
+  cashier_id: string
+  cashier_name: string
+  status: 'open' | 'closed'
+  opening_cash: number
+  expected_cash: number | null
+  closing_cash_actual: number | null
+  cash_difference: number | null
+  total_cash_sales: number
+  total_non_cash_sales: number
+  total_kasbon_sales: number
+  total_kasbon_cash_collected: number
+  transaction_count: number
+  notes: string | null
+  opened_at: string
+  closed_at: string | null
+}
+
+export interface KasbonPaymentItem {
+  id: string
+  amount: number
+  payment_method: string
+  received_by: string
+  received_by_name: string
+  notes: string | null
+  paid_at: string
+}
+
+export interface KasbonRecordItem {
+  id: string
+  transaction_id: string | null
+  invoice_number: string | null
+  customer_name: string
+  customer_phone: string | null
+  total_amount: number
+  paid_amount: number
+  remaining_amount: number
+  status: 'unpaid' | 'partial' | 'paid' | 'voided'
+  due_date: string | null
+  notes: string | null
+  created_by: string
+  created_by_name: string
+  created_at: string
+  updated_at: string
+  payments: KasbonPaymentItem[]
+}
+
+export interface KasbonSummaryResponse {
+  total_unpaid_amount: number
+  active_kasbon_count: number
+  total_paid_amount: number
+  items: KasbonRecordItem[]
+}
+
+export interface KasbonWhatsappReminder {
+  whatsapp_url: string
+  message_text: string
+  phone_normalized: string | null
 }

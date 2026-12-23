@@ -1,6 +1,6 @@
 {
-  "name": "Kasirin — WebKasir UMKM",
-  "short_name": "Kasirin POS",
+  "name": "KiosHub — WebKasir UMKM",
+  "short_name": "KiosHub POS",
   "description": "Aplikasi kasir POS offline-resilient dan manajemen stok pintar untuk toko kelontong UMKM.",
   "start_url": "/pos",
   "scope": "/",

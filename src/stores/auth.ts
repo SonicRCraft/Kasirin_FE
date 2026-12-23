@@ -4,15 +4,36 @@ import axios from 'axios'
 import { api } from '@/lib/api'
 import type { MeResponse, TokenPair } from '@/types/api'
 
-const ME_CACHE_KEY = 'kasirin_me_cache'
+const ME_CACHE_KEY = 'kioshub_me_cache'
 
 export const useAuthStore = defineStore('auth', () => {
-  const accessToken = ref<string | null>(localStorage.getItem('kasirin_access_token'))
-  const refreshToken = ref<string | null>(localStorage.getItem('kasirin_refresh_token'))
+  const accessToken = ref<string | null>(localStorage.getItem('kioshub_access_token'))
+  const refreshToken = ref<string | null>(localStorage.getItem('kioshub_refresh_token'))
   const me = ref<MeResponse | null>(null)
   const initialized = ref(false)
 
   const isAuthenticated = computed(() => Boolean(accessToken.value && me.value))
+  const hasActiveSubscription = computed(() => {
+    if (!me.value) return false
+    const statusOk =
+      me.value.subscription_status === 'trialing' || me.value.subscription_status === 'active'
+    const endsAt = new Date(me.value.subscription_ends_at).getTime()
+    return statusOk && !Number.isNaN(endsAt) && endsAt > Date.now()
+  })
+  const isSubscriptionExpired = computed(() =>
+    Boolean(me.value && !hasActiveSubscription.value && me.value.subscription_status !== 'pending_payment'),
+  )
+  const daysUntilExpiry = computed(() => {
+    if (!me.value) return 0
+    const endsAt = new Date(me.value.subscription_ends_at).getTime()
+    if (Number.isNaN(endsAt)) return 0
+    const diffMs = endsAt - Date.now()
+    if (diffMs <= 0) return 0
+    return Math.ceil(diffMs / 86400000)
+  })
+  const isExpiringWithin5Days = computed(() =>
+    Boolean(hasActiveSubscription.value && daysUntilExpiry.value > 0 && daysUntilExpiry.value <= 5),
+  )
   const isPremium = computed(() => me.value?.plan.code === 'premium')
   const roleCode = computed(() => me.value?.user.role_code || '')
 
@@ -41,8 +62,8 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = tokens.access_token
     refreshToken.value = tokens.refresh_token
     me.value = profile
-    localStorage.setItem('kasirin_access_token', tokens.access_token)
-    localStorage.setItem('kasirin_refresh_token', tokens.refresh_token)
+    localStorage.setItem('kioshub_access_token', tokens.access_token)
+    localStorage.setItem('kioshub_refresh_token', tokens.refresh_token)
     saveMeCache(profile)
     initialized.value = true
   }
@@ -66,7 +87,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const res = await api.get<MeResponse>('/auth/me')
       me.value = res.data
-      accessToken.value = localStorage.getItem('kasirin_access_token')
+      accessToken.value = localStorage.getItem('kioshub_access_token')
       saveMeCache(res.data)
       initialized.value = true
       return true
@@ -123,8 +144,8 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = null
     refreshToken.value = null
     me.value = null
-    localStorage.removeItem('kasirin_access_token')
-    localStorage.removeItem('kasirin_refresh_token')
+    localStorage.removeItem('kioshub_access_token')
+    localStorage.removeItem('kioshub_refresh_token')
     localStorage.removeItem(ME_CACHE_KEY)
   }
 
@@ -134,6 +155,10 @@ export const useAuthStore = defineStore('auth', () => {
     me,
     initialized,
     isAuthenticated,
+    hasActiveSubscription,
+    isSubscriptionExpired,
+    daysUntilExpiry,
+    isExpiringWithin5Days,
     isPremium,
     roleCode,
     hasPermission,

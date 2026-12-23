@@ -1,6 +1,7 @@
 import axios from 'axios'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+export const LANDING_PAGE_URL = import.meta.env.VITE_LANDING_PAGE_URL || 'http://localhost:3000'
 
 export function resolveBackendUrl(path: string | null | undefined): string {
   if (!path) return ''
@@ -14,7 +15,7 @@ export const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('kasirin_access_token')
+  const token = localStorage.getItem('kioshub_access_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -24,19 +25,19 @@ api.interceptors.request.use((config) => {
 let refreshPromise: Promise<string | null> | null = null
 
 async function tryRefreshToken(): Promise<string | null> {
-  const refreshToken = localStorage.getItem('kasirin_refresh_token')
+  const refreshToken = localStorage.getItem('kioshub_refresh_token')
   if (!refreshToken) return null
   try {
     const res = await axios.post(`${API_BASE_URL}/api/v1/auth/refresh`, {
       refresh_token: refreshToken,
     })
     const { access_token, refresh_token } = res.data
-    localStorage.setItem('kasirin_access_token', access_token)
-    localStorage.setItem('kasirin_refresh_token', refresh_token)
+    localStorage.setItem('kioshub_access_token', access_token)
+    localStorage.setItem('kioshub_refresh_token', refresh_token)
     return access_token
   } catch {
-    localStorage.removeItem('kasirin_access_token')
-    localStorage.removeItem('kasirin_refresh_token')
+    localStorage.removeItem('kioshub_access_token')
+    localStorage.removeItem('kioshub_refresh_token')
     return null
   }
 }
@@ -68,6 +69,18 @@ export function extractApiError(err: unknown, fallback = 'Terjadi kesalahan pada
 } {
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail
+    if (Array.isArray(detail)) {
+      const joined = detail
+        .map((item) => {
+          const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : ''
+          return field ? `${field}: ${item.msg}` : String(item.msg || '')
+        })
+        .filter(Boolean)
+        .join('; ')
+      if (joined) {
+        return { code: 'VALIDATION_ERROR', message: joined }
+      }
+    }
     if (detail && typeof detail === 'object') {
       return {
         code: detail.code,

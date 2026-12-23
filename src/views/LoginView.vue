@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import Label from '@/components/ui/Label.vue'
-import { extractApiError } from '@/lib/api'
+import { extractApiError, LANDING_PAGE_URL } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -17,16 +17,31 @@ const identifier = ref('')
 const password = ref('')
 const loading = ref(false)
 const errorMsg = ref('')
+const showPlanCta = ref(false)
+
+onMounted(() => {
+  if (route.query.reason === 'subscription_inactive') {
+    errorMsg.value =
+      'Toko Anda belum memiliki paket uji coba atau langganan aktif. Silakan pilih paket & selesaikan pembayaran di halaman utama KiosHub terlebih dahulu.'
+    showPlanCta.value = true
+  }
+})
 
 async function onSubmit() {
   errorMsg.value = ''
+  showPlanCta.value = false
   loading.value = true
   try {
     await auth.login(identifier.value, password.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
+    const defaultTarget = auth.roleCode === 'superadmin' ? '/admin' : '/dashboard'
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : defaultTarget
     router.push(redirect)
   } catch (err) {
-    errorMsg.value = extractApiError(err, 'Gagal masuk. Periksa kembali kredensial Anda.').message
+    const parsed = extractApiError(err, 'Gagal masuk. Periksa kembali kredensial Anda.')
+    errorMsg.value = parsed.message
+    if (parsed.code === 'PAYMENT_REQUIRED' || parsed.code === 'SUBSCRIPTION_EXPIRED' || parsed.code === 'NO_SUBSCRIPTION') {
+      showPlanCta.value = true
+    }
   } finally {
     loading.value = false
   }
@@ -40,7 +55,7 @@ async function onSubmit() {
       <div class="flex items-center gap-3">
         <BrandLogo class="h-9 w-9" inverted />
         <div>
-          <p class="font-display text-base font-bold tracking-tight text-white">Kasirin</p>
+          <p class="font-display text-base font-bold tracking-tight text-white">KiosHub</p>
           <p class="text-xs text-slate-400">WebKasir &amp; Inventori UMKM</p>
         </div>
       </div>
@@ -50,8 +65,8 @@ async function onSubmit() {
           Meja kasir lebih cepat, stok toko selalu terjaga.
         </h2>
         <p class="text-sm leading-relaxed text-slate-300">
-          Masuk dengan akun Pemilik Toko, Kasir, atau Admin Gudang untuk melayani transaksi,
-          mencetak struk 58/80mm, dan memantau stok kulakan.
+          Masuk dengan akun Pemilik Toko, Kasir, atau Admin Gudang yang sudah aktif paket Uji Coba
+          atau Langganan untuk melayani transaksi dan memantau stok kulakan.
         </p>
 
         <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5 text-xs">
@@ -82,20 +97,31 @@ async function onSubmit() {
       <div class="w-full max-w-md space-y-6">
         <div class="flex items-center gap-2.5 lg:hidden">
           <BrandLogo class="h-8 w-8" />
-          <span class="font-display text-lg font-bold">Kasirin</span>
+          <span class="font-display text-lg font-bold">KiosHub</span>
         </div>
 
         <div>
           <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">
-            Masuk ke WebKasir
+            Masuk ke KiosHub WebKasir
           </h1>
           <p class="mt-1 text-sm text-muted-foreground">
-            Gunakan email atau username toko Anda untuk membuka kasir.
+            Gunakan email atau username toko Anda yang sudah terdaftar dan aktif.
           </p>
         </div>
 
         <Alert v-if="errorMsg" variant="destructive">
-          {{ errorMsg }}
+          <div class="space-y-2">
+            <p>{{ errorMsg }}</p>
+            <a
+              v-if="showPlanCta"
+              :href="`${LANDING_PAGE_URL}/#harga`"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-block font-semibold underline"
+            >
+              Pilih Paket / Uji Coba di Halaman KiosHub &rarr;
+            </a>
+          </div>
         </Alert>
 
         <form class="space-y-4" @submit.prevent="onSubmit">
@@ -126,10 +152,15 @@ async function onSubmit() {
         </form>
 
         <div class="border-t border-border pt-5 text-sm text-muted-foreground">
-          Belum punya akun toko?
-          <router-link to="/register" class="font-semibold text-primary hover:underline">
-            Daftarkan toko baru (Gratis 14 hari)
-          </router-link>
+          Belum punya akun toko atau belum memilih paket?
+          <a
+            :href="`${LANDING_PAGE_URL}/#harga`"
+              target="_blank"
+              rel="noopener noreferrer"
+            class="font-semibold text-primary hover:underline"
+          >
+            Pilih Paket &amp; Daftar di Halaman KiosHub
+          </a>
         </div>
       </div>
     </div>

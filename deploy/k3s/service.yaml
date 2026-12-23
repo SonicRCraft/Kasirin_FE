@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kioshub-web-kasir
+  namespace: kioshub
+  labels:
+    app: kioshub-web-kasir
+spec:
+  type: ClusterIP
+  selector:
+    app: kioshub-web-kasir
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

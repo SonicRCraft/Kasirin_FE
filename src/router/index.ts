@@ -33,6 +33,18 @@ const router = createRouter({
       meta: { requiresAuth: true, permission: 'pos.create', title: 'Kasir (POS)' },
     },
     {
+      path: '/shifts',
+      name: 'shifts',
+      component: () => import('@/views/ShiftsView.vue'),
+      meta: { requiresAuth: true, permission: 'pos.view', title: 'Shift & Laci Kasir' },
+    },
+    {
+      path: '/kasbon',
+      name: 'kasbon',
+      component: () => import('@/views/KasbonView.vue'),
+      meta: { requiresAuth: true, permission: 'pos.view', title: 'Buku Kasbon & Piutang' },
+    },
+    {
       path: '/transactions',
       name: 'transactions',
       component: () => import('@/views/TransactionsView.vue'),
@@ -86,6 +98,12 @@ const router = createRouter({
       component: () => import('@/views/SettingsView.vue'),
       meta: { requiresAuth: true, permission: 'tenant.manage', title: 'Profil Toko & Struk' },
     },
+    {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('@/views/AdminView.vue'),
+      meta: { requiresAuth: true, superadminOnly: true, title: 'Panel SuperAdmin KiosHub' },
+    },
   ],
 })
 
@@ -98,7 +116,23 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
+  if (to.meta.requiresAuth && auth.isAuthenticated && !auth.hasActiveSubscription) {
+    if (auth.roleCode === 'owner' && auth.me?.subscription_status !== 'pending_payment') {
+      if (to.path === '/subscription') return true
+      return { path: '/subscription', query: { expired: '1' } }
+    }
+    auth.clearSession()
+    return { path: '/login', query: { reason: 'subscription_inactive' } }
+  }
   if (to.meta.guestOnly && auth.isAuthenticated) {
+    if (!auth.hasActiveSubscription && auth.roleCode === 'owner' && auth.me?.subscription_status !== 'pending_payment') {
+      return { path: '/subscription', query: { expired: '1' } }
+    }
+    if (auth.hasActiveSubscription) {
+      return auth.roleCode === 'superadmin' ? '/admin' : '/dashboard'
+    }
+  }
+  if (to.meta.superadminOnly && auth.roleCode !== 'superadmin') {
     return '/dashboard'
   }
   if (to.meta.ownerOnly && auth.roleCode !== 'owner' && auth.roleCode !== 'superadmin') {

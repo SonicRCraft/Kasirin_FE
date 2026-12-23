@@ -1,6 +1,6 @@
 import type { CategoryItem, ProductItem, TransactionRecord } from '@/types/api'
 
-const DB_NAME = 'kasirin_offline_v1'
+const DB_NAME = 'kioshub_offline_v1'
 const DB_VERSION = 1
 
 export interface PendingOfflineTransaction {

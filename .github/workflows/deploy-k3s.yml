@@ -1,0 +1,77 @@
+name: CI/CD WebKasir to vm-k3s
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/sonicrcraft/kioshub-web-kasir
+
+jobs:
+  ci-build-push:
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies & TypeScript check
+        run: |
+          npm ci
+          npx vue-tsc -b --noEmit
+
+      - name: Compute image tag
+        id: meta
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push WebKasir image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL || 'https://api.kioshub.example.com' }}
+            VITE_LANDING_PAGE_URL=${{ vars.VITE_LANDING_PAGE_URL || 'https://kioshub.example.com' }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
+            ${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-k3s:
+    needs: ci-build-push
+    if: vars.ENABLE_K3S_DEPLOY == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, vm-k3s]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy WebKasir to K3s
+        run: |
+          IMAGE="${{ env.IMAGE_NAME }}:${{ needs.ci-build-push.outputs.image_tag }}"
+          kubectl apply -f deploy/k3s/service.yaml
+          kubectl apply -f deploy/k3s/deployment.yaml
+          kubectl set image deployment/kioshub-web-kasir web-kasir="${IMAGE}" -n kioshub
+          kubectl rollout status deployment/kioshub-web-kasir -n kioshub --timeout=180s

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import axios from 'axios'
-import { Minus, Plus, Search, ShoppingCart, Trash2, WifiOff } from 'lucide-vue-next'
+import { CheckCircle2, Minus, Plus, Search, ShoppingCart, Trash2, Wallet, WifiOff } from 'lucide-vue-next'
 import Alert from '@/components/ui/Alert.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
@@ -20,7 +20,12 @@ import { formatIDR, getMonogramClasses, getProductMonogram } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import { useOfflineStore } from '@/stores/offline'
-import type { CategoryItem, ProductItem, TransactionRecord } from '@/types/api'
+import type {
+  CashierShiftItem,
+  CategoryItem,
+  ProductItem,
+  TransactionRecord,
+} from '@/types/api'
 
 const auth = useAuthStore()
 const cart = useCartStore()
@@ -28,6 +33,7 @@ const offline = useOfflineStore()
 
 const products = ref<ProductItem[]>([])
 const categories = ref<CategoryItem[]>([])
+const activeShift = ref<CashierShiftItem | null>(null)
 const search = ref('')
 const searchInputWrap = ref<HTMLElement | null>(null)
 const selectedCategory = ref<string>('all')
@@ -37,8 +43,11 @@ const feedbackError = ref('')
 const offlineNotice = ref('')
 
 const checkoutOpen = ref(false)
-const paymentMethod = ref<'cash' | 'qris' | 'transfer'>('cash')
+const paymentMethod = ref<'cash' | 'qris' | 'transfer' | 'kasbon'>('cash')
 const amountPaidInput = ref('0')
+const kasbonCustomerName = ref('')
+const kasbonCustomerPhone = ref('')
+const kasbonDueDate = ref('')
 const notesInput = ref('')
 const submitting = ref(false)
 
@@ -60,6 +69,17 @@ const filteredProducts = computed(() => {
 
 const amountPaidNum = computed(() => Math.max(0, Number(amountPaidInput.value) || 0))
 const changeAmount = computed(() => Math.max(0, amountPaidNum.value - cart.grandTotal))
+const kasbonRemaining = computed(() => Math.max(0, cart.grandTotal - amountPaidNum.value))
+
+async function loadActiveShift() {
+  if (!offline.isOnline) return
+  try {
+    const res = await api.get<CashierShiftItem | null>('/shifts/current')
+    activeShift.value = res.data
+  } catch {
+    activeShift.value = null
+  }
+}
 
 async function loadCatalog() {
   const tenantId = auth.me?.tenant.id
@@ -104,9 +124,18 @@ watch(
   ([online, count], [prevOnline, prevCount]) => {
     if (online && (!prevOnline || (prevCount && count === 0))) {
       void loadCatalog()
+      void loadActiveShift()
     }
   },
 )
+
+watch(paymentMethod, (mode) => {
+  if (mode === 'kasbon') {
+    amountPaidInput.value = '0'
+  } else if (mode === 'cash' && Number(amountPaidInput.value) === 0) {
+    amountPaidInput.value = String(cart.grandTotal)
+  }
+})
 
 function onGlobalKeydown(e: KeyboardEvent) {
   if (e.key === 'F2') {
@@ -125,6 +154,7 @@ function onGlobalKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   void loadCatalog()
+  void loadActiveShift()
   window.addEventListener('keydown', onGlobalKeydown)
 })
 
@@ -158,6 +188,9 @@ function openCheckout() {
   offlineNotice.value = ''
   paymentMethod.value = 'cash'
   amountPaidInput.value = String(cart.grandTotal)
+  kasbonCustomerName.value = ''
+  kasbonCustomerPhone.value = ''
+  kasbonDueDate.value = ''
   notesInput.value = ''
   checkoutOpen.value = true
 }
@@ -232,7 +265,7 @@ async function saveTransactionOffline(
       items: lineInputs,
       discount_amount: discount,
       tax_amount: 0,
-      payment_method: paymentMethod.value,
+      payment_method: paymentMethod.value === 'kasbon' ? 'cash' : paymentMethod.value,
       amount_paid: paid,
       notes: notesInput.value || null,
     },
@@ -262,10 +295,25 @@ async function submitCheckout() {
     feedbackError.value = 'Nominal tunai kurang dari total belanja.'
     return
   }
+  if (paymentMethod.value === 'kasbon') {
+    if (!kasbonCustomerName.value.trim()) {
+      feedbackError.value = 'Nama pelanggan wajib diisi untuk transaksi Kasbon.'
+      return
+    }
+    if (!offline.isOnline) {
+      feedbackError.value = 'Transaksi Kasbon membutuhkan koneksi internet agar langsung masuk ke Buku Kasbon.'
+      return
+    }
+  }
 
   const clientTxId = createClientTxId()
   const nowIso = new Date().toISOString()
-  const paid = paymentMethod.value === 'cash' ? amountPaidNum.value : cart.grandTotal
+  const paid =
+    paymentMethod.value === 'cash'
+      ? amountPaidNum.value
+      : paymentMethod.value === 'kasbon'
+        ? Math.min(amountPaidNum.value, cart.grandTotal)
+        : cart.grandTotal
 
   submitting.value = true
   try {
@@ -287,15 +335,18 @@ async function submitCheckout() {
       payment_method: paymentMethod.value,
       amount_paid: paid,
       notes: notesInput.value || null,
+      customer_name: paymentMethod.value === 'kasbon' ? kasbonCustomerName.value.trim() : null,
+      customer_phone: paymentMethod.value === 'kasbon' ? kasbonCustomerPhone.value.trim() || null : null,
+      due_date: paymentMethod.value === 'kasbon' ? kasbonDueDate.value || null : null,
     })
 
     lastTransaction.value = res.data
     cart.clear()
     checkoutOpen.value = false
     receiptOpen.value = true
-    await loadCatalog()
+    await Promise.all([loadCatalog(), loadActiveShift()])
   } catch (err) {
-    if (axios.isAxiosError(err) && !err.response) {
+    if (axios.isAxiosError(err) && !err.response && paymentMethod.value !== 'kasbon') {
       await saveTransactionOffline(clientTxId, nowIso, paid)
     } else {
       feedbackError.value = extractApiError(err, 'Gagal memproses transaksi.').message
@@ -309,6 +360,36 @@ async function submitCheckout() {
 <template>
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
     <div class="space-y-4 lg:col-span-7 xl:col-span-8">
+      <!-- Shift Status Bar -->
+      <div
+        v-if="offline.isOnline"
+        :class="[
+          'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs',
+          activeShift
+            ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+            : 'border-slate-200 bg-card text-muted-foreground',
+        ]"
+      >
+        <div v-if="activeShift" class="flex items-center gap-2">
+          <CheckCircle2 class="h-4 w-4 shrink-0 text-emerald-600" />
+          <span>
+            <strong>Shift Aktif</strong> &middot; Modal Laci
+            <strong class="tabular-nums">{{ formatIDR(activeShift.opening_cash) }}</strong>
+            &middot; {{ activeShift.transaction_count }} nota tercatat
+          </span>
+        </div>
+        <div v-else class="flex items-center gap-2">
+          <Wallet class="h-4 w-4 shrink-0 text-slate-500" />
+          <span>Belum buka shift laci kasir. Buka shift agar uang laci terekonsiliasi otomatis.</span>
+        </div>
+        <router-link
+          to="/shifts"
+          class="font-semibold text-primary hover:underline"
+        >
+          {{ activeShift ? 'Tutup Shift' : 'Buka Shift' }} &rarr;
+        </router-link>
+      </div>
+
       <Alert v-if="usingCachedCatalog || !offline.isOnline" variant="warning" class="flex items-center gap-2">
         <WifiOff class="h-4 w-4 shrink-0" />
         <span>
@@ -542,7 +623,7 @@ async function submitCheckout() {
       :open="checkoutOpen"
       @update:open="(v) => (checkoutOpen = v)"
       title="Selesaikan Pembayaran"
-      description="Pilih metode pembayaran dan periksa uang kembalian."
+      description="Pilih metode pembayaran, tunai atau catat ke Buku Kasbon pelanggan."
     >
       <div class="space-y-4">
         <div class="rounded-lg border border-border bg-slate-50 p-4 text-center">
@@ -554,7 +635,7 @@ async function submitCheckout() {
 
         <div class="space-y-1.5">
           <Label>Metode Pembayaran</Label>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Button
               :variant="paymentMethod === 'cash' ? 'default' : 'outline'"
               @click="paymentMethod = 'cash'"
@@ -572,6 +653,12 @@ async function submitCheckout() {
               @click="paymentMethod = 'transfer'"
             >
               Transfer
+            </Button>
+            <Button
+              :variant="paymentMethod === 'kasbon' ? 'default' : 'outline'"
+              @click="paymentMethod = 'kasbon'"
+            >
+              Kasbon
             </Button>
           </div>
         </div>
@@ -597,6 +684,46 @@ async function submitCheckout() {
           </div>
         </div>
 
+        <div v-if="paymentMethod === 'kasbon'" class="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+          <div class="space-y-1">
+            <Label for="kasbonCust">Nama Pelanggan *</Label>
+            <Input
+              id="kasbonCust"
+              v-model="kasbonCustomerName"
+              placeholder="Contoh: Bu Siti / Pak Budi"
+            />
+          </div>
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div class="space-y-1">
+              <Label for="kasbonPhone">No. WhatsApp (Opsional)</Label>
+              <Input
+                id="kasbonPhone"
+                v-model="kasbonCustomerPhone"
+                placeholder="08123456789"
+              />
+            </div>
+            <div class="space-y-1">
+              <Label for="kasbonDue">Jatuh Tempo (Opsional)</Label>
+              <Input id="kasbonDue" v-model="kasbonDueDate" type="date" />
+            </div>
+          </div>
+          <div class="space-y-1">
+            <Label for="kasbonDp">Uang Muka / DP Tunai (Rp)</Label>
+            <Input
+              id="kasbonDp"
+              v-model="amountPaidInput"
+              type="number"
+              min="0"
+              class="tabular-nums"
+              placeholder="0"
+            />
+          </div>
+          <div class="flex justify-between rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+            <span>Sisa Dicatat ke Buku Kasbon</span>
+            <span class="tabular-nums">{{ formatIDR(kasbonRemaining) }}</span>
+          </div>
+        </div>
+
         <div class="space-y-1.5">
           <Label for="txNotes">Catatan (Opsional)</Label>
           <Input id="txNotes" v-model="notesInput" placeholder="Contoh: Titip belanja Bu RT" />
@@ -610,9 +737,11 @@ async function submitCheckout() {
           {{
             submitting
               ? 'Menyimpan Transaksi...'
-              : offline.isOnline
-                ? 'Simpan & Cetak Struk'
-                : 'Simpan Offline & Cetak Struk'
+              : paymentMethod === 'kasbon'
+                ? 'Catat Kasbon & Cetak Struk'
+                : offline.isOnline
+                  ? 'Simpan & Cetak Struk'
+                  : 'Simpan Offline & Cetak Struk'
           }}
         </Button>
       </div>
