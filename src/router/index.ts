@@ -1,5 +1,4 @@
-﻿import { createRouter, createWebHistory } from 'vue-router'
-import { isSuperAdminHost } from '@/lib/api'
+import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -114,12 +113,21 @@ router.beforeEach(async (to) => {
     await auth.fetchMe()
   }
 
+  const isAdminHost =
+    typeof window !== 'undefined' && window.location.hostname === 'app.kioshub.my.id'
+
+  if (auth.isAuthenticated && isAdminHost && auth.roleCode !== 'superadmin') {
+    const slug = auth.me?.tenant.slug
+    auth.clearSession()
+    if (slug && typeof window !== 'undefined') {
+      window.location.href = `https://${slug}.kioshub.my.id/login`
+      return false
+    }
+    return { path: '/login', query: { reason: 'admin_host_only' } }
+  }
+
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
-  }
-  if (isSuperAdminHost() && auth.isAuthenticated && auth.roleCode !== 'superadmin') {
-    auth.clearSession()
-    return { path: '/login', query: { reason: 'superadmin_only' } }
   }
   if (to.meta.requiresAuth && auth.isAuthenticated && !auth.hasActiveSubscription) {
     if (auth.roleCode === 'owner' && auth.me?.subscription_status !== 'pending_payment') {
@@ -140,10 +148,13 @@ router.beforeEach(async (to) => {
   if (to.meta.superadminOnly && auth.roleCode !== 'superadmin') {
     return '/dashboard'
   }
-  if (to.meta.ownerOnly && auth.roleCode !== 'owner' && auth.roleCode !== 'superadmin') {
+  if (auth.roleCode === 'superadmin') {
+    return true
+  }
+  if (to.meta.ownerOnly && auth.roleCode !== 'owner') {
     return '/dashboard'
   }
-  if (to.meta.permission && auth.roleCode !== 'superadmin' && !auth.hasPermission(String(to.meta.permission))) {
+  if (to.meta.permission && !auth.hasPermission(String(to.meta.permission))) {
     return auth.hasPermission('pos.create') ? '/pos' : '/dashboard'
   }
   return true

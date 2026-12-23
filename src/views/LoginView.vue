@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Eye, EyeOff } from 'lucide-vue-next'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -7,7 +7,7 @@ import Alert from '@/components/ui/Alert.vue'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import Label from '@/components/ui/Label.vue'
-import { extractApiError, getSubdomainTenantSlug, isSuperAdminHost, LANDING_PAGE_URL } from '@/lib/api'
+import { extractApiError, LANDING_PAGE_URL } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -20,28 +20,48 @@ const showPassword = ref(false)
 const loading = ref(false)
 const errorMsg = ref('')
 const showPlanCta = ref(false)
+const redirectTenantUrl = ref('')
+
+const hostname = typeof window !== 'undefined' ? window.location.hostname : ''
+const isAdminHost = computed(() => hostname === 'app.kioshub.my.id')
+const tenantHostLabel = computed(() => {
+  if (!hostname || hostname === 'localhost' || hostname === '127.0.0.1' || isAdminHost.value) {
+    return ''
+  }
+  return hostname
+})
 
 onMounted(() => {
-  if (route.query.reason === 'superadmin_only') {
-    errorMsg.value =
-      'Domain app.kioshub.my.id hanya dapat diakses oleh SuperAdmin. Silakan masuk melalui alamat subdomain toko Anda (namatoko.kioshub.my.id).'
-  } else if (route.query.reason === 'subscription_inactive') {
+  if (route.query.reason === 'subscription_inactive') {
     errorMsg.value =
       'Toko Anda belum memiliki paket uji coba atau langganan aktif. Silakan pilih paket & selesaikan pembayaran di halaman utama KiosHub terlebih dahulu.'
     showPlanCta.value = true
+  } else if (route.query.reason === 'admin_host_only') {
+    errorMsg.value =
+      'Alamat app.kioshub.my.id khusus untuk SuperAdmin & Development. Silakan masuk melalui subdomain toko Anda.'
   }
 })
 
 async function onSubmit() {
   errorMsg.value = ''
   showPlanCta.value = false
+  redirectTenantUrl.value = ''
   loading.value = true
   try {
-    await auth.login(identifier.value, password.value, getSubdomainTenantSlug())
-    if (isSuperAdminHost() && auth.roleCode !== 'superadmin') {
+    await auth.login(identifier.value, password.value)
+    if (isAdminHost.value && auth.roleCode !== 'superadmin') {
+      const slug = auth.me?.tenant.slug
       auth.clearSession()
-      errorMsg.value =
-        'Domain app.kioshub.my.id hanya dapat diakses oleh SuperAdmin. Silakan masuk melalui alamat subdomain toko Anda (namatoko.kioshub.my.id).'
+      if (slug) {
+        const target = `https://${slug}.kioshub.my.id/login`
+        redirectTenantUrl.value = target
+        errorMsg.value = `Alamat app.kioshub.my.id khusus untuk SuperAdmin & Development. Silakan masuk melalui subdomain toko Anda (${slug}.kioshub.my.id).`
+        setTimeout(() => {
+          window.location.href = target
+        }, 1200)
+      } else {
+        errorMsg.value = 'Alamat app.kioshub.my.id khusus untuk SuperAdmin & Development.'
+      }
       return
     }
     const defaultTarget = auth.roleCode === 'superadmin' ? '/admin' : '/dashboard'
@@ -67,17 +87,26 @@ async function onSubmit() {
         <BrandLogo class="h-9 w-9" inverted />
         <div>
           <p class="font-display text-base font-bold tracking-tight text-white">KiosHub</p>
-          <p class="text-xs text-slate-400">WebKasir &amp; Inventori UMKM</p>
+          <p class="text-xs text-slate-400">
+            {{ isAdminHost ? 'Portal SuperAdmin & Development' : 'WebKasir & Inventori UMKM' }}
+          </p>
         </div>
       </div>
 
       <div class="space-y-6">
         <h2 class="font-display text-3xl font-bold leading-tight tracking-tight text-white">
-          Meja kasir lebih cepat, stok toko selalu terjaga.
+          {{
+            isAdminHost
+              ? 'Pusat kendali platform & pengujian penuh seluruh fitur KiosHub.'
+              : 'Meja kasir lebih cepat, stok toko selalu terjaga.'
+          }}
         </h2>
         <p class="text-sm leading-relaxed text-slate-300">
-          Masuk dengan akun Pemilik Toko, Kasir, atau Admin Gudang yang sudah aktif paket Uji Coba
-          atau Langganan untuk melayani transaksi dan memantau stok kulakan.
+          {{
+            isAdminHost
+              ? 'Masuk menggunakan akun SuperAdmin KiosHub untuk verifikasi pembayaran tenant, manajemen sistem, dan akses penuh semua modul.'
+              : 'Masuk dengan akun Pemilik Toko, Kasir, atau Admin Gudang yang sudah aktif paket Uji Coba atau Langganan untuk melayani transaksi dan memantau stok kulakan.'
+          }}
         </p>
 
         <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5 text-xs">
@@ -113,10 +142,18 @@ async function onSubmit() {
 
         <div>
           <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">
-            Masuk ke KiosHub WebKasir
+            {{ isAdminHost ? 'Portal SuperAdmin & Development' : 'Masuk ke KiosHub WebKasir' }}
           </h1>
           <p class="mt-1 text-sm text-muted-foreground">
-            Gunakan email atau username toko Anda yang sudah terdaftar dan aktif.
+            <template v-if="isAdminHost">
+              Alamat khusus SuperAdmin KiosHub. Pelanggan toko silakan masuk melalui subdomain kios masing-masing.
+            </template>
+            <template v-else-if="tenantHostLabel">
+              Masuk ke toko <strong class="font-mono text-primary">{{ tenantHostLabel }}</strong> menggunakan akun Anda.
+            </template>
+            <template v-else>
+              Gunakan email atau username toko Anda yang sudah terdaftar dan aktif.
+            </template>
           </p>
         </div>
 
@@ -124,7 +161,14 @@ async function onSubmit() {
           <div class="space-y-2">
             <p>{{ errorMsg }}</p>
             <a
-              v-if="showPlanCta"
+              v-if="redirectTenantUrl"
+              :href="redirectTenantUrl"
+              class="inline-block font-semibold underline"
+            >
+              Buka Alamat Toko Sekarang &rarr;
+            </a>
+            <a
+              v-else-if="showPlanCta"
               :href="`${LANDING_PAGE_URL}/#harga`"
               target="_blank"
               rel="noopener noreferrer"
@@ -170,11 +214,11 @@ async function onSubmit() {
           </div>
 
           <Button type="submit" size="lg" class="w-full" :disabled="loading">
-            {{ loading ? 'Memverifikasi sesi...' : 'Masuk ke Kasir' }}
+            {{ loading ? 'Memverifikasi sesi...' : isAdminHost ? 'Masuk Portal SuperAdmin' : 'Masuk ke Kasir' }}
           </Button>
         </form>
 
-        <div class="border-t border-border pt-5 text-sm text-muted-foreground">
+        <div v-if="!isAdminHost" class="border-t border-border pt-5 text-sm text-muted-foreground">
           Belum punya akun toko atau belum memilih paket?
           <a
             :href="`${LANDING_PAGE_URL}/#harga`"

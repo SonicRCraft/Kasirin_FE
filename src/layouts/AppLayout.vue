@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -135,37 +135,48 @@ interface NavItem {
 const navGroups = computed(() => {
   const groups: Array<{ label: string; items: NavItem[] }> = [
     {
+      label: 'Platform Admin',
+      items: [
+        {
+          name: 'Panel SuperAdmin',
+          to: '/admin',
+          icon: ShieldCheck,
+          visible: isSuperAdmin.value,
+        },
+      ],
+    },
+    {
       label: 'Operasional',
       items: [
         {
           name: 'Ringkasan',
           to: '/dashboard',
           icon: LayoutDashboard,
-          visible: auth.hasPermission('dashboard.view'),
+          visible: isSuperAdmin.value || auth.hasPermission('dashboard.view'),
         },
         {
           name: 'Kasir (POS)',
           to: '/pos',
           icon: ShoppingCart,
-          visible: auth.hasPermission('pos.create'),
+          visible: isSuperAdmin.value || auth.hasPermission('pos.create'),
         },
         {
           name: 'Shift & Laci Kasir',
           to: '/shifts',
           icon: Wallet,
-          visible: auth.hasPermission('pos.view'),
+          visible: isSuperAdmin.value || auth.hasPermission('pos.view'),
         },
         {
           name: 'Buku Kasbon',
           to: '/kasbon',
           icon: BookOpen,
-          visible: auth.hasPermission('pos.view'),
+          visible: isSuperAdmin.value || auth.hasPermission('pos.view'),
         },
         {
           name: 'Riwayat & Struk',
           to: '/transactions',
           icon: ReceiptText,
-          visible: auth.hasPermission('pos.view'),
+          visible: isSuperAdmin.value || auth.hasPermission('pos.view'),
         },
       ],
     },
@@ -176,39 +187,28 @@ const navGroups = computed(() => {
           name: 'Produk & Kategori',
           to: '/products',
           icon: Package,
-          visible: auth.hasPermission('product.view'),
+          visible: isSuperAdmin.value || auth.hasPermission('product.view'),
         },
         {
           name: 'EOQ & Reorder Point',
           to: '/inventory/eoq-rop',
           icon: Calculator,
-          visible: auth.hasPermission('inventory.manage'),
-          premiumBadge: !auth.isPremium,
+          visible: isSuperAdmin.value || auth.hasPermission('inventory.manage'),
+          premiumBadge: !isSuperAdmin.value && !auth.isPremium,
         },
         {
           name: 'Kartu Stok & Opname',
           to: '/inventory/stock',
           icon: ClipboardList,
-          visible: auth.hasPermission('inventory.manage'),
-          premiumBadge: !auth.isPremium,
+          visible: isSuperAdmin.value || auth.hasPermission('inventory.manage'),
+          premiumBadge: !isSuperAdmin.value && !auth.isPremium,
         },
         {
           name: 'Supplier & PO',
           to: '/inventory/procurement',
           icon: Truck,
-          visible: auth.hasPermission('inventory.manage'),
-          premiumBadge: !auth.isPremium,
-        },
-      ],
-    },
-    {
-      label: 'Platform Admin',
-      items: [
-        {
-          name: 'Panel SuperAdmin',
-          to: '/admin',
-          icon: ShieldCheck,
-          visible: auth.roleCode === 'superadmin',
+          visible: isSuperAdmin.value || auth.hasPermission('inventory.manage'),
+          premiumBadge: !isSuperAdmin.value && !auth.isPremium,
         },
       ],
     },
@@ -219,7 +219,7 @@ const navGroups = computed(() => {
           name: 'Manajemen User',
           to: '/users',
           icon: Users,
-          visible: auth.hasPermission('user.manage'),
+          visible: isSuperAdmin.value || auth.hasPermission('user.manage'),
         },
         {
           name: 'Audit Log Aktivitas',
@@ -231,13 +231,13 @@ const navGroups = computed(() => {
           name: 'Paket & Add-On',
           to: '/subscription',
           icon: CreditCard,
-          visible: auth.hasPermission('billing.manage'),
+          visible: isSuperAdmin.value || auth.hasPermission('billing.manage'),
         },
         {
           name: 'Profil & Struk',
           to: '/settings',
           icon: Settings,
-          visible: auth.hasPermission('tenant.manage'),
+          visible: isSuperAdmin.value || auth.hasPermission('tenant.manage'),
         },
       ],
     },
@@ -299,7 +299,7 @@ async function handleLogout() {
               @click="mobileOpen = false"
               :class="[
                 'flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-                auth.isSubscriptionExpired && item.to !== '/subscription'
+                !isSuperAdmin && auth.isSubscriptionExpired && item.to !== '/subscription'
                   ? 'text-slate-400 cursor-not-allowed opacity-70'
                   : route.path === item.to
                     ? 'bg-accent text-accent-foreground font-semibold'
@@ -311,7 +311,7 @@ async function handleLogout() {
                 <span class="truncate">{{ item.name }}</span>
               </span>
               <Lock
-                v-if="auth.isSubscriptionExpired && item.to !== '/subscription'"
+                v-if="!isSuperAdmin && auth.isSubscriptionExpired && item.to !== '/subscription'"
                 class="h-3.5 w-3.5 shrink-0 text-rose-500"
                 title="Fitur dikunci - masa aktif paket telah habis"
               />
@@ -327,7 +327,7 @@ async function handleLogout() {
 
       <div class="border-t border-border p-3 space-y-2.5">
         <Button
-          v-if="offline.canInstallPwa"
+          v-if="!isSuperAdmin && offline.canInstallPwa"
           variant="secondary"
           size="sm"
           class="w-full justify-start text-primary"
@@ -402,9 +402,12 @@ async function handleLogout() {
           </span>
 
           <!-- SuperAdmin Badge -->
-          <span v-if="isSuperAdmin" class="hidden items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 sm:inline-flex">
+          <span
+            v-if="isSuperAdmin"
+            class="hidden items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 sm:inline-flex"
+          >
             <ShieldCheck class="h-3.5 w-3.5 shrink-0" />
-            <span>SuperAdmin Platform</span>
+            <span>SuperAdmin &middot; Full Access</span>
           </span>
 
           <!-- Plan & Remaining Time Pill -->
@@ -435,7 +438,7 @@ async function handleLogout() {
 
           <!-- Offline Queue Button -->
           <Button
-            v-if="offline.pendingCount > 0 || !offline.isOnline"
+            v-if="!isSuperAdmin && (offline.pendingCount > 0 || !offline.isOnline)"
             size="sm"
             variant="outline"
             class="border-amber-300 text-amber-800 hover:bg-amber-50"
@@ -445,7 +448,7 @@ async function handleLogout() {
             <span>Antrean ({{ offline.pendingCount }})</span>
           </Button>
 
-          <router-link v-if="!auth.isSubscriptionExpired && auth.hasPermission('pos.create') && route.path !== '/pos'" to="/pos">
+          <router-link v-if="(isSuperAdmin || (!auth.isSubscriptionExpired && auth.hasPermission('pos.create'))) && route.path !== '/pos'" to="/pos">
             <Button size="sm">
               <ShoppingCart class="h-3.5 w-3.5" />
               Buka Kasir
@@ -456,7 +459,7 @@ async function handleLogout() {
 
       <!-- Locked Banner when Subscription Expired -->
       <div
-        v-if="auth.isSubscriptionExpired"
+        v-if="!isSuperAdmin && auth.isSubscriptionExpired"
         class="border-b border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900 lg:px-6"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -480,7 +483,7 @@ async function handleLogout() {
 
       <!-- 5-Day Expiry Warning Banner -->
       <div
-        v-else-if="auth.isExpiringWithin5Days"
+        v-else-if="!isSuperAdmin && auth.isExpiringWithin5Days"
         class="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 lg:px-6"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
